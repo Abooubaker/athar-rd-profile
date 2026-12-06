@@ -1,0 +1,494 @@
+import { useState } from 'react';
+import { ArrowRight, Download, Lock, RotateCcw } from 'lucide-react';
+import {
+  AL,
+  AREAS,
+  BASIS,
+  COMM,
+  GL,
+  HRS,
+  INT,
+  LAB,
+  STS,
+  Submission,
+  YN,
+  getMemberLevel,
+  getSkillTags,
+  getSubmissions,
+  storage,
+} from '../data/profileData';
+
+interface AdminProps {
+  onBack: () => void;
+}
+
+export function Admin({ onBack }: AdminProps) {
+  const [authed, setAuthed] = useState(false);
+  const [password, setPassword] = useState('');
+  const [pwError, setPwError] = useState(false);
+  const [subs, setSubs] = useState<Submission[]>(() => getSubmissions());
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [noteInput, setNoteInput] = useState('');
+  const [filters, setFilters] = useState({
+    q: '',
+    mj: '',
+    it: '',
+    tc: '',
+    lv: '',
+    cp: '',
+    sp: '',
+    hr: '',
+  });
+
+  const isComp = (d: Submission) => d.types.some((t) => t === 'comp' || t === 'rob');
+
+  const filtered = subs.filter(
+    (d) =>
+      (!filters.q || (d.info.name || '').includes(filters.q)) &&
+      (!filters.mj || d.info.major === filters.mj) &&
+      (!filters.it || d.int[filters.it] < 2) &&
+      (!filters.tc || Boolean(d.sk[filters.tc])) &&
+      (!filters.lv || getMemberLevel(d) === filters.lv) &&
+      (!filters.cp || (filters.cp === '1') === isComp(d)) &&
+      (!filters.sp || d.dir.p === filters.sp) &&
+      (!filters.hr || String(d.com.h) === filters.hr)
+  );
+
+  const updateMember = (id: string, updater: (item: Submission) => Submission) => {
+    const next = subs.map((item) => (item.id === id ? updater(item) : item));
+    setSubs(next);
+    storage.set('ta_subs', next);
+  };
+
+  const exportCsv = () => {
+    const rows = [
+      [
+        'الاسم',
+        'رقم الهاتف',
+        'التخصص',
+        'السنة',
+        'الاهتمامات',
+        'التقنيات',
+        'مستوى الخبرة',
+        'مسابقات',
+        'التخصص الأول',
+        'التخصص الثاني',
+        'ساعات',
+        'الحالة',
+        'التعيين',
+        'ملاحظات',
+      ],
+    ];
+    filtered.forEach((d) =>
+      rows.push([
+        d.info.name || '',
+        d.info.phone || d.info.email || '',
+        d.info.major || '',
+        d.info.year || '',
+        INT.filter((q) => d.int[q.id] < 2)
+          .map((q) => q.id)
+          .join('|'),
+        getSkillTags(d.sk).join('|'),
+        getMemberLevel(d),
+        isComp(d) ? 'نعم' : 'لا',
+        AL[d.dir.p || ''] || '',
+        AL[d.dir.s || ''] || '',
+        HRS[d.com.h ?? -1] || '',
+        STS[d.admin.status] || '',
+        d.admin.assign || '',
+        d.admin.notes.join(' | '),
+      ])
+    );
+
+    const csvText =
+      '\ufeff' +
+      rows
+        .map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csvText], { type: 'text/csv' }));
+    a.download = 'members.csv';
+    a.click();
+  };
+
+  const opened = openId ? subs.find((x) => x.id === openId) : null;
+  const uniqueMajors = [...new Set(subs.map((x) => x.info.major).filter(Boolean))] as string[];
+
+  return (
+    <section
+      dir="rtl"
+      className="relative min-h-screen bg-black px-4 py-12 text-[#E1E0CC] md:px-6 md:py-16"
+    >
+      <div className="bg-noise pointer-events-none fixed inset-0 opacity-[0.12]" />
+
+      <div className="relative z-10 mx-auto max-w-6xl">
+        <div className="mb-6 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#101010] px-4 py-2 text-xs text-primary transition hover:border-primary"
+          >
+            <ArrowRight className="h-4 w-4" />
+            <span>العودة للاستبيان</span>
+          </button>
+          <span className="text-xs tracking-widest text-gray-500">ATHAR · R&amp;D ADMIN</span>
+        </div>
+
+        {!authed ? (
+          <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-[#101010] p-8">
+            <div className="mb-4 flex items-center gap-2 text-primary">
+              <Lock className="h-5 w-5" />
+              <h2 className="text-xl font-normal">دخول الإدارة</h2>
+            </div>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                setPwError(false);
+              }}
+              placeholder="كلمة المرور (admin123)"
+              className="mb-3 w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-3 text-sm text-[#E1E0CC] focus:border-primary focus:outline-none"
+            />
+            {pwError && (
+              <p className="mb-3 text-xs text-rose-400">كلمة المرور غير صحيحة</p>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (password === 'admin123') setAuthed(true);
+                else setPwError(true);
+              }}
+              className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-black transition hover:opacity-90"
+            >
+              دخول
+            </button>
+            <p className="mt-4 text-xs text-gray-500">
+              نسخة تجريبية: كلمة المرور admin123.
+            </p>
+          </div>
+        ) : opened ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => setOpenId(null)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#212121] px-4 py-1.5 text-xs text-primary hover:border-primary"
+            >
+              ← القائمة
+            </button>
+
+            <div className="space-y-5 rounded-2xl border border-white/10 bg-[#101010] p-6 sm:p-8">
+              <div>
+                <h2 className="text-2xl font-normal">{opened.info.name}</h2>
+                <p className="mt-1 text-xs text-gray-400">
+                  {opened.info.phone || opened.info.email || '—'} · {opened.info.major} ·{' '}
+                  {opened.info.year}
+                </p>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm text-primary">الاهتمامات</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {INT.filter((q) => opened.int[q.id] !== undefined).map((q) => (
+                    <span
+                      key={q.id}
+                      className="rounded-full border border-white/10 bg-[#212121] px-3 py-1 text-xs"
+                    >
+                      {q.id}: {GL[opened.int[q.id]]}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm text-primary">المعرفة</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {getSkillTags(opened.sk).map((t) => (
+                    <span
+                      key={t}
+                      className="rounded-full border border-white/10 bg-[#212121] px-3 py-1 text-xs"
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2 text-sm text-primary">الخبرة العملية</h3>
+                {opened.exps.length ? (
+                  <div className="space-y-2">
+                    {opened.exps.map((x, i) => (
+                      <div
+                        key={i}
+                        className="rounded-xl border border-white/10 bg-[#212121] p-3 text-xs leading-relaxed text-gray-300"
+                      >
+                        <strong className="text-[#E1E0CC]">{x.n}</strong> ({x.y || '—'}) ·{' '}
+                        {AL[x.a || ''] || '—'}
+                        <br />
+                        الدور: {x.r || '—'}
+                        <br />
+                        نفّذ بنفسه: {x.d || '—'}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-xs text-gray-500">—</span>
+                )}
+              </div>
+
+              <div className="text-xs text-gray-300">
+                <h3 className="mb-1 text-sm text-primary">التخصص والالتزام</h3>
+                {AL[opened.dir.p || ''] || '—'} / {AL[opened.dir.s || ''] || '—'} ·{' '}
+                {BASIS[opened.dir.b ?? -1] || ''}
+                <br />
+                {COMM[opened.com.c ?? -1]} · {HRS[opened.com.h ?? -1]} · مسابقات:{' '}
+                {YN[opened.com.m ?? -1]}
+              </div>
+
+              <div className="space-y-3 border-t border-white/10 pt-4">
+                <h3 className="text-sm text-primary">قرار الإدارة</h3>
+                <select
+                  value={opened.admin.status}
+                  onChange={(e) =>
+                    updateMember(opened.id, (item) => ({
+                      ...item,
+                      admin: { ...item.admin, status: Number(e.target.value) },
+                    }))
+                  }
+                  className="w-full rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                >
+                  {STS.map((s, idx) => (
+                    <option key={s} value={idx}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="text"
+                  value={opened.admin.assign}
+                  onChange={(e) =>
+                    updateMember(opened.id, (item) => ({
+                      ...item,
+                      admin: { ...item.admin, assign: e.target.value },
+                    }))
+                  }
+                  placeholder="الكورس / المشروع المعيّن"
+                  className="w-full rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                />
+
+                <div className="space-y-1.5">
+                  {opened.admin.notes.map((n, i) => (
+                    <div
+                      key={i}
+                      className="rounded-xl border border-white/10 bg-[#212121] p-2.5 text-xs"
+                    >
+                      {n}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={noteInput}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                    placeholder="اكتب ملاحظة داخلية"
+                    className="flex-1 rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = noteInput.trim();
+                      if (!trimmed) return;
+                      updateMember(opened.id, (item) => ({
+                        ...item,
+                        admin: {
+                          ...item.admin,
+                          notes: [...item.admin.notes, trimmed],
+                        },
+                      }));
+                      setNoteInput('');
+                    }}
+                    className="rounded-full bg-primary px-5 py-2 text-xs font-medium text-black"
+                  >
+                    إضافة
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <div className="rounded-2xl border border-white/10 bg-[#101010] p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-xl font-normal">
+                  الأعضاء ({filtered.length} / {subs.length})
+                </h2>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFilters({
+                        q: '',
+                        mj: '',
+                        it: '',
+                        tc: '',
+                        lv: '',
+                        cp: '',
+                        sp: '',
+                        hr: '',
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-gray-300 hover:border-primary"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    مسح الفلاتر
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportCsv}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-1.5 text-xs font-medium text-black"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    تصدير CSV
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={filters.q}
+                onChange={(e) => setFilters({ ...filters, q: e.target.value })}
+                placeholder="بحث بالاسم"
+                className="mb-3 w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-2.5 text-sm text-[#E1E0CC]"
+              />
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                <select
+                  value={filters.mj}
+                  onChange={(e) => setFilters({ ...filters, mj: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">التخصص</option>
+                  {uniqueMajors.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.it}
+                  onChange={(e) => setFilters({ ...filters, it: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">الاهتمام</option>
+                  {INT.map((q) => (
+                    <option key={q.id} value={q.id}>
+                      {q.id}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.tc}
+                  onChange={(e) => setFilters({ ...filters, tc: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">التقنية</option>
+                  {Object.entries(LAB).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.lv}
+                  onChange={(e) => setFilters({ ...filters, lv: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">المستوى</option>
+                  {['بدون', 'مبتدئ', 'عملي', 'متقدم'].map((l) => (
+                    <option key={l} value={l}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.cp}
+                  onChange={(e) => setFilters({ ...filters, cp: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">المسابقات</option>
+                  <option value="1">شارك</option>
+                  <option value="0">لم يشارك</option>
+                </select>
+
+                <select
+                  value={filters.sp}
+                  onChange={(e) => setFilters({ ...filters, sp: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">التخصص المفضل</option>
+                  {AREAS.map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.hr}
+                  onChange={(e) => setFilters({ ...filters, hr: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">التفرغ</option>
+                  {HRS.map((h, i) => (
+                    <option key={h} value={String(i)}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#101010] p-4">
+              <table className="w-full text-right text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-gray-400">
+                    <th className="p-3">الاسم</th>
+                    <th className="p-3">التخصص</th>
+                    <th className="p-3">المستوى</th>
+                    <th className="p-3">الاتجاه</th>
+                    <th className="p-3">الساعات</th>
+                    <th className="p-3">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((d) => (
+                    <tr
+                      key={d.id}
+                      onClick={() => setOpenId(d.id)}
+                      className="cursor-pointer border-b border-white/5 transition hover:bg-[#212121]"
+                    >
+                      <td className="p-3">{d.info.name}</td>
+                      <td className="p-3 text-gray-300">{d.info.major}</td>
+                      <td className="p-3 text-primary">{getMemberLevel(d)}</td>
+                      <td className="p-3 text-gray-300">{AL[d.dir.p || ''] || ''}</td>
+                      <td className="p-3 text-gray-300">{HRS[d.com.h ?? -1] || ''}</td>
+                      <td className="p-3 text-primary">{STS[d.admin.status]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
