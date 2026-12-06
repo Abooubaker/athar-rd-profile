@@ -3,6 +3,6 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  // Use repo subpath on GitHub Pages; override with VITE_BASE if needed.
-  base: process.env.VITE_BASE || '/athar-rd-profile/',
+  // Use '/' for custom domains. Override with VITE_BASE (e.g. '/athar-rd-profile/') if needed.
+  base: process.env.VITE_BASE || '/',
 });

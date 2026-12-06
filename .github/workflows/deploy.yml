@@ -32,8 +32,8 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          # For https://<user>.github.io/athar-rd-profile/
-          VITE_BASE: /athar-rd-profile/
+          # Custom domain uses root '/'. For a github.io/project URL, set to '/athar-rd-profile/'.
+          VITE_BASE: /
           # Set this repo secret to your Google Apps Script web app URL to record submissions.
           VITE_SUBMIT_URL: ${{ secrets.VITE_SUBMIT_URL }}
 
