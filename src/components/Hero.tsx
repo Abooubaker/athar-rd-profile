@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { AtharLogo } from './AtharLogo';
+import atharLogo from '../assets/athar-logo.svg';
 import { WordsPullUp } from './WordsPullUp';
 
 export function Hero() {
@@ -31,7 +31,11 @@ export function Hero() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
               >
-                <AtharLogo className="h-20 w-20 text-[#E1E0CC] sm:h-24 sm:w-24 md:h-28 md:w-28" />
+                <img
+                  src={atharLogo}
+                  alt="ATHAR logo"
+                  className="h-20 w-20 object-contain sm:h-24 sm:w-24 md:h-28 md:w-28"
+                />
               </motion.div>
 
               <WordsPullUp
