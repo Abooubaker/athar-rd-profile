@@ -27,9 +27,8 @@ import { WordsPullUpMultiStyle } from './WordsPullUpMultiStyle';
 
 const SUBMIT_URL = (import.meta.env.VITE_SUBMIT_URL as string | undefined)?.trim();
 
-async function submitToSheet(submission: Submission) {
-  if (!SUBMIT_URL) return { ok: false as const, skipped: true as const };
-  const payload = {
+function buildPayload(submission: Submission) {
+  return {
     ...submission,
     interestSummary: INT.filter((q) => submission.int[q.id] !== undefined && submission.int[q.id] < 2).map(
       (q) => q.q.replace('هل عندك اهتمام ب', '').replace('؟', '')
@@ -37,6 +36,11 @@ async function submitToSheet(submission: Submission) {
     skillTags: getSkillTags(submission.sk),
     experienceSummary: submission.exps.map((x) => `${x.n || '—'} (${x.y || '—'}) - ${x.r || '—'}`),
   };
+}
+
+async function submitToSheet(submission: Submission) {
+  if (!SUBMIT_URL) return { ok: false as const, skipped: true as const };
+  const payload = buildPayload(submission);
   // text/plain avoids CORS preflight for Google Apps Script web apps.
   await fetch(SUBMIT_URL, {
     method: 'POST',
@@ -45,6 +49,30 @@ async function submitToSheet(submission: Submission) {
     body: JSON.stringify(payload),
   });
   return { ok: true as const, skipped: false as const };
+}
+
+function downloadSubmission(submission: Submission) {
+  const payload = buildPayload(submission);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const safeName = (submission.info.name || 'submission').replace(/[^\w\u0600-\u06FF-]+/g, '_');
+  a.download = `athar-profile-${safeName}-${submission.id}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function submissionSummary(submission: Submission) {
+  const lines = [
+    `الاسم: ${submission.info.name || '—'}`,
+    `الهاتف: ${submission.info.phone || '—'}`,
+    `التخصص: ${submission.info.major || '—'}`,
+    `السنة: ${submission.info.year || '—'}`,
+    `التخصص الأول: ${AL[submission.dir.p || ''] || '—'}`,
+    `التخصص الثاني: ${AL[submission.dir.s || ''] || '—'}`,
+    `التقنيات: ${getSkillTags(submission.sk).join(' | ') || '—'}`,
+  ];
+  return lines.join('\n');
 }
 
 interface QuestionnaireProps {
@@ -59,6 +87,7 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState<string | null>(null);
+  const [lastSubmission, setLastSubmission] = useState<Submission | null>(null);
 
   const saveDraft = (next: DraftProfile) => {
     setDraft(next);
@@ -193,14 +222,17 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
     storage.set('athar_subs', [...current, submission]);
     try {
       const res = await submitToSheet(submission);
+      downloadSubmission(submission);
       if (res.skipped) {
-        setSubmitNote('تم الحفظ محلياً. لربط Google Sheet أضف VITE_SUBMIT_URL.');
+        setSubmitNote('تم حفظ الملف وتنزيل نسخة JSON. أرسل ملف JSON للمنسق ليتم إضافته للوحة الإدارة.');
       } else {
-        setSubmitNote('تم إرسال الملف وحفظه في Google Sheet.');
+        setSubmitNote('تم إرسال الملف وحفظه في Google Sheet، وتم تنزيل نسخة JSON أيضاً.');
       }
     } catch {
-      setSubmitNote('تم الحفظ محلياً، لكن تعذر الإرسال إلى Google Sheet.');
+      downloadSubmission(submission);
+      setSubmitNote('تعذر الإرسال، لكن تم تنزيل نسخة JSON من الملف. أرسلها للمنسق.');
     } finally {
+      setLastSubmission(submission);
       saveDraft(freshDraft());
       setSubmitting(false);
       setDone(true);
@@ -267,16 +299,29 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                 شكراً لمشاركتنا خبراتك واهتماماتك.
               </p>
               {submitNote && <p className="mt-3 text-xs text-primary/80">{submitNote}</p>}
-              <button
-                type="button"
-                onClick={() => {
-                  setDone(false);
-                  setSubmitNote(null);
-                }}
-                className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-black transition hover:opacity-90"
-              >
-                ملف جديد
-              </button>
+              <p className="mt-3 text-xs text-gray-500">مهم: تم تنزيل ملف (JSON) بملفك. أرسله للمنسق (واتساب/تيليجرام) ليضيفه عبر زر «استيراد JSON» في لوحة الإدارة.</p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                {lastSubmission && (
+                  <button
+                    type="button"
+                    onClick={() => downloadSubmission(lastSubmission)}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm text-[#E1E0CC] transition hover:border-primary"
+                  >
+                    تنزيل الملف مرة أخرى
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDone(false);
+                    setSubmitNote(null);
+                    setLastSubmission(null);
+                  }}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-black transition hover:opacity-90"
+                >
+                  ملف جديد
+                </button>
+              </div>
             </motion.div>
           ) : (
             <>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Download, RotateCcw } from 'lucide-react';
+import { ArrowRight, Download, RotateCcw, Upload } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -26,6 +26,7 @@ export function Admin({ onBack }: AdminProps) {
   const [subs, setSubs] = useState<Submission[]>(() => getSubmissions());
   const [openId, setOpenId] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState('');
+  const [importNote, setImportNote] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     q: '',
     mj: '',
@@ -55,6 +56,41 @@ export function Admin({ onBack }: AdminProps) {
     const next = subs.map((item) => (item.id === id ? updater(item) : item));
     setSubs(next);
     storage.set('athar_subs', next);
+  };
+
+  const mergeImported = (incoming: Submission[]) => {
+    const byId = new Map<string, Submission>();
+    for (const s of subs) if (s && s.id) byId.set(s.id, s);
+    let added = 0;
+    for (const s of incoming) {
+      if (!s || !s.id) continue;
+      if (!byId.has(s.id)) {
+        byId.set(s.id, s);
+        added++;
+      }
+    }
+    const next = Array.from(byId.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+    setSubs(next);
+    storage.set('athar_subs', next);
+    return added;
+  };
+
+  const importJson = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    try {
+      const parsed: Submission[] = [];
+      for (const file of Array.from(files)) {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (Array.isArray(data)) parsed.push(...(data as Submission[]));
+        else if (data && Array.isArray(data.submissions)) parsed.push(...(data.submissions as Submission[]));
+        else if (data && data.id) parsed.push(data as Submission);
+      }
+      const added = mergeImported(parsed);
+      setImportNote(`تم استيراد ${parsed.length} ملف/سجل (جديد: ${added}).`);
+    } catch {
+      setImportNote('فشل استيراد الملف. تأكد أنه ملف JSON صحيح.');
+    }
   };
 
   const exportCsv = () => {
@@ -290,7 +326,21 @@ export function Admin({ onBack }: AdminProps) {
                 <h2 className="text-xl font-normal">
                   الأعضاء ({filtered.length} / {subs.length})
                 </h2>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-gray-300 hover:border-primary">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>استيراد JSON</span>
+                    <input
+                      type="file"
+                      accept="application/json,.json"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => {
+                        void importJson(e.target.files);
+                        e.currentTarget.value = '';
+                      }}
+                    />
+                  </label>
                   <button
                     type="button"
                     onClick={() =>
@@ -320,6 +370,7 @@ export function Admin({ onBack }: AdminProps) {
                   </button>
                 </div>
               </div>
+              {importNote && <p className="mb-3 text-xs text-primary/80">{importNote}</p>}
 
               <input
                 type="text"
