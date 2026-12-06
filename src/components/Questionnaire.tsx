@@ -190,7 +190,7 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
       com: draft.com,
       admin: { status: 0, notes: [], assign: '' },
     };
-    storage.set('ta_subs', [...current, submission]);
+    storage.set('athar_subs', [...current, submission]);
     try {
       const res = await submitToSheet(submission);
       if (res.skipped) {

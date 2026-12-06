@@ -57,7 +57,7 @@ export function Admin({ onBack }: AdminProps) {
   const updateMember = (id: string, updater: (item: Submission) => Submission) => {
     const next = subs.map((item) => (item.id === id ? updater(item) : item));
     setSubs(next);
-    storage.set('ta_subs', next);
+    storage.set('athar_subs', next);
   };
 
   const exportCsv = () => {
@@ -147,7 +147,7 @@ export function Admin({ onBack }: AdminProps) {
                 setPassword(e.target.value);
                 setPwError(false);
               }}
-              placeholder="كلمة المرور (admin123)"
+              placeholder="كلمة المرور"
               className="mb-3 w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-3 text-sm text-[#E1E0CC] focus:border-primary focus:outline-none"
             />
             {pwError && (
@@ -156,16 +156,13 @@ export function Admin({ onBack }: AdminProps) {
             <button
               type="button"
               onClick={() => {
-                if (password === 'admin123') setAuthed(true);
+                if (password === 'Islam321') setAuthed(true);
                 else setPwError(true);
               }}
               className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-black transition hover:opacity-90"
             >
               دخول
             </button>
-            <p className="mt-4 text-xs text-gray-500">
-              نسخة تجريبية: كلمة المرور admin123.
-            </p>
           </div>
         ) : opened ? (
           <div className="space-y-4">

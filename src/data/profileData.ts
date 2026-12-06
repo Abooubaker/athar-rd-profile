@@ -328,83 +328,11 @@ export const storage = {
   },
 };
 
-export const seedSubmissions = (): Submission[] => [
-  {
-    id: 's1',
-    date: '2026-11-21',
-    info: { name: 'سارة أحمد', phone: '0791234561', major: 'هندسة حاسوب', year: 'ثالثة' },
-    int: { mcu: 0, robot: 0, soft: 0, auto: 1 },
-    sk: {
-      cpp: { l: 3, w: 'مشروع جامعي', d: 'كتبت drivers' },
-      ros: { l: 2 },
-      esp: { l: 3, w: 'مشروع تخرج', d: 'نظام مراقبة' },
-    },
-    types: ['rob'],
-    exps: [{ n: 'Robo Contest', y: '2025', a: 'rob', r: 'برمجة', aw: 'المركز الثالث' }],
-    dir: { p: 'rob', s: 'emb', b: 1 },
-    com: { c: 0, h: 2, m: 0, l: 0, o: 0 },
-    admin: { status: 0, notes: [], assign: '' },
-  },
-  {
-    id: 's2',
-    date: '2026-11-22',
-    info: { name: 'خالد منصور', phone: '0791234562', major: 'هندسة ميكانيك', year: 'ثانية' },
-    int: { mech: 0, prod: 0, pcb: 3, robot: 1 },
-    sk: { sw: { l: 3, w: 'فريق جامعي', d: 'تصميم هيكل' }, '3dp': { l: 2 } },
-    types: ['uni'],
-    exps: [{ n: 'تصميم ذراع', y: '2025', a: 'mech', r: 'مصمم' }],
-    dir: { p: 'mech', s: 'rob', b: 1 },
-    com: { c: 1, h: 1, m: 1, l: 0, o: 0 },
-    admin: { status: 1, notes: [], assign: '' },
-  },
-  {
-    id: 's3',
-    date: '2026-11-23',
-    info: { name: 'لينا يوسف', phone: '0791234563', major: 'هندسة اتصالات', year: 'رابعة' },
-    int: { circ: 0, pcb: 0, mcu: 0, smart: 0 },
-    sk: {
-      kicad: { l: 4, w: 'تدريب', d: 'لوحة 4 طبقات' },
-      altium: { l: 3, w: 'مشروع', d: 'PCB' },
-      stm: { l: 2 },
-    },
-    types: ['intern'],
-    exps: [{ n: 'تدريب', y: '2025', a: 'hw', r: 'مصممة PCB' }],
-    dir: { p: 'hw', s: 'emb', b: 1 },
-    com: { c: 0, h: 3, m: 0, l: 0, o: 0 },
-    admin: { status: 2, notes: [], assign: '' },
-  },
-  {
-    id: 's4',
-    date: '2026-11-24',
-    info: { name: 'عمر الحداد', phone: '0791234564', major: 'هندسة ميكاترونكس', year: 'ثالثة' },
-    int: { ctrl: 0, auto: 0, robot: 1 },
-    sk: { plc: { l: 3, w: 'مختبر', d: 'برمجة PLC' }, pid: { l: 2 } },
-    types: [],
-    exps: [],
-    dir: { p: 'aut', s: 'rob', b: 1 },
-    com: { c: 2, h: 1, m: 2, l: 0, o: 0 },
-    admin: { status: 3, notes: [], assign: '' },
-  },
-  {
-    id: 's5',
-    date: '2026-11-25',
-    info: { name: 'ريم العلي', phone: '0791234565', major: 'هندسة امن شبكات', year: 'أولى' },
-    int: { soft: 0, mcu: 2 },
-    sk: { py: { l: 1 } },
-    types: ['none'],
-    exps: [],
-    dir: { p: 'sw', s: 'emb', b: 1 },
-    com: { c: 3, h: 0, m: 1, l: 0, o: 0 },
-    admin: { status: 0, notes: [], assign: '' },
-  },
-];
-
 export const getSubmissions = (): Submission[] => {
-  const existing = storage.get<Submission[] | null>('ta_subs', null);
+  const existing = storage.get<Submission[] | null>('athar_subs', null);
   if (existing) return existing;
-  const seeded = seedSubmissions();
-  storage.set('ta_subs', seeded);
-  return seeded;
+  storage.set('athar_subs', []);
+  return [];
 };
 
 export const getMemberLevel = (d: Pick<Submission, 'sk'>) => {
