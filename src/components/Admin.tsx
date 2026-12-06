@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Download, Lock, RotateCcw } from 'lucide-react';
+import { ArrowRight, Download, RotateCcw } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -23,9 +23,6 @@ interface AdminProps {
 }
 
 export function Admin({ onBack }: AdminProps) {
-  const [authed, setAuthed] = useState(false);
-  const [password, setPassword] = useState('');
-  const [pwError, setPwError] = useState(false);
   const [subs, setSubs] = useState<Submission[]>(() => getSubmissions());
   const [openId, setOpenId] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState('');
@@ -134,37 +131,7 @@ export function Admin({ onBack }: AdminProps) {
           <span className="text-xs tracking-widest text-gray-500">ATHAR · R&amp;D ADMIN</span>
         </div>
 
-        {!authed ? (
-          <div className="mx-auto max-w-md rounded-2xl border border-white/10 bg-[#101010] p-8">
-            <div className="mb-4 flex items-center gap-2 text-primary">
-              <Lock className="h-5 w-5" />
-              <h2 className="text-xl font-normal">دخول الإدارة</h2>
-            </div>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => {
-                setPassword(e.target.value);
-                setPwError(false);
-              }}
-              placeholder="كلمة المرور"
-              className="mb-3 w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-3 text-sm text-[#E1E0CC] focus:border-primary focus:outline-none"
-            />
-            {pwError && (
-              <p className="mb-3 text-xs text-rose-400">كلمة المرور غير صحيحة</p>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                if (password === 'Islam321') setAuthed(true);
-                else setPwError(true);
-              }}
-              className="w-full rounded-full bg-primary py-2.5 text-sm font-medium text-black transition hover:opacity-90"
-            >
-              دخول
-            </button>
-          </div>
-        ) : opened ? (
+        {opened ? (
           <div className="space-y-4">
             <button
               type="button"
