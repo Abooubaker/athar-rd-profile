@@ -4,7 +4,7 @@
  * Setup:
  * 1. Open the Google Sheet -> Extensions -> Apps Script.
  * 2. Paste this code, save.
- * 3. Run setup() once to create the "Submissions" tab/headers (approve permissions).
+ * 3. Run setup() once to create the headers in the "Sheet1" tab (approve permissions).
  * 4. Deploy -> New deployment -> Type: Web app
  *    - Execute as: Me
  *    - Who has access: Anyone
@@ -13,7 +13,7 @@
  */
 
 const SHEET_ID = '1ys784Frpxgh1G3Hx3zzQp9_-sB_7niPSqdv2UdNF1rI';
-const SHEET_NAME = 'Submissions';
+const SHEET_NAME = 'Sheet1';
 
 function setup() {
   const sheet = getSheet_();
