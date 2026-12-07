@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Plus, Shield, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Plus, Sparkles, Trash2 } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -27,8 +27,9 @@ import { WordsPullUpMultiStyle } from './WordsPullUpMultiStyle';
 
 const SUBMIT_URL = (import.meta.env.VITE_SUBMIT_URL as string | undefined)?.trim();
 
-function buildPayload(submission: Submission) {
-  return {
+async function submitToSheet(submission: Submission) {
+  if (!SUBMIT_URL) return { ok: false as const, skipped: true as const };
+  const payload = {
     ...submission,
     interestSummary: INT.filter((q) => submission.int[q.id] !== undefined && submission.int[q.id] < 2).map(
       (q) => q.q.replace('هل عندك اهتمام ب', '').replace('؟', '')
@@ -36,11 +37,6 @@ function buildPayload(submission: Submission) {
     skillTags: getSkillTags(submission.sk),
     experienceSummary: submission.exps.map((x) => `${x.n || '—'} (${x.y || '—'}) - ${x.r || '—'}`),
   };
-}
-
-async function submitToSheet(submission: Submission) {
-  if (!SUBMIT_URL) return { ok: false as const, skipped: true as const };
-  const payload = buildPayload(submission);
   // text/plain avoids CORS preflight for Google Apps Script web apps.
   await fetch(SUBMIT_URL, {
     method: 'POST',
@@ -51,35 +47,11 @@ async function submitToSheet(submission: Submission) {
   return { ok: true as const, skipped: false as const };
 }
 
-function downloadSubmission(submission: Submission) {
-  const payload = buildPayload(submission);
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  const safeName = (submission.info.name || 'submission').replace(/[^\w\u0600-\u06FF-]+/g, '_');
-  a.download = `athar-profile-${safeName}-${submission.id}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-}
-
-function submissionSummary(submission: Submission) {
-  const lines = [
-    `الاسم: ${submission.info.name || '—'}`,
-    `الهاتف: ${submission.info.phone || '—'}`,
-    `التخصص: ${submission.info.major || '—'}`,
-    `السنة: ${submission.info.year || '—'}`,
-    `التخصص الأول: ${AL[submission.dir.p || ''] || '—'}`,
-    `التخصص الثاني: ${AL[submission.dir.s || ''] || '—'}`,
-    `التقنيات: ${getSkillTags(submission.sk).join(' | ') || '—'}`,
-  ];
-  return lines.join('\n');
-}
-
 interface QuestionnaireProps {
   onOpenAdmin: () => void;
 }
 
-export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
+export function Questionnaire(_props: QuestionnaireProps) {
   const [draft, setDraft] = useState<DraftProfile>(() =>
     storage.get<DraftProfile>('ta_draft', freshDraft())
   );
@@ -87,7 +59,6 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState<string | null>(null);
-  const [lastSubmission, setLastSubmission] = useState<Submission | null>(null);
 
   const saveDraft = (next: DraftProfile) => {
     setDraft(next);
@@ -222,17 +193,14 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
     storage.set('athar_subs', [...current, submission]);
     try {
       const res = await submitToSheet(submission);
-      downloadSubmission(submission);
       if (res.skipped) {
-        setSubmitNote('تم حفظ الملف وتنزيل نسخة JSON. أرسل ملف JSON للمنسق ليتم إضافته للوحة الإدارة.');
+        setSubmitNote('تم حفظ الملف محلياً.');
       } else {
-        setSubmitNote('تم إرسال الملف وحفظه في Google Sheet، وتم تنزيل نسخة JSON أيضاً.');
+        setSubmitNote('تم إرسال الملف بنجاح.');
       }
     } catch {
-      downloadSubmission(submission);
-      setSubmitNote('تعذر الإرسال، لكن تم تنزيل نسخة JSON من الملف. أرسلها للمنسق.');
+      setSubmitNote('تم الحفظ محلياً، لكن تعذر الإرسال. حاول مرة أخرى.');
     } finally {
-      setLastSubmission(submission);
       saveDraft(freshDraft());
       setSubmitting(false);
       setDone(true);
@@ -252,18 +220,10 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
       <div className="relative z-10 mx-auto max-w-4xl">
         {/* Section Heading */}
         <div className="mb-10 flex flex-col items-center text-center">
-          <div className="mb-3 flex items-center gap-3">
+          <div className="mb-3">
             <span className="text-[10px] uppercase tracking-[0.2em] text-primary sm:text-xs">
               ATHAR · R&amp;D
             </span>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#212121] px-3 py-1 text-xs text-primary/80 transition hover:border-primary/40 hover:text-[#E1E0CC]"
-            >
-              <Shield className="h-3.5 w-3.5" />
-              <span>لوحة الإدارة</span>
-            </button>
           </div>
 
           <WordsPullUpMultiStyle
@@ -299,29 +259,16 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                 شكراً لمشاركتنا خبراتك واهتماماتك.
               </p>
               {submitNote && <p className="mt-3 text-xs text-primary/80">{submitNote}</p>}
-              <p className="mt-3 text-xs text-gray-500">مهم: تم تنزيل ملف (JSON) بملفك. أرسله للمنسق (واتساب/تيليجرام) ليضيفه عبر زر «استيراد JSON» في لوحة الإدارة.</p>
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                {lastSubmission && (
-                  <button
-                    type="button"
-                    onClick={() => downloadSubmission(lastSubmission)}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2.5 text-sm text-[#E1E0CC] transition hover:border-primary"
-                  >
-                    تنزيل الملف مرة أخرى
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDone(false);
-                    setSubmitNote(null);
-                    setLastSubmission(null);
-                  }}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-black transition hover:opacity-90"
-                >
-                  ملف جديد
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDone(false);
+                  setSubmitNote(null);
+                }}
+                className="mt-8 inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-black transition hover:opacity-90"
+              >
+                ملف جديد
+              </button>
             </motion.div>
           ) : (
             <>
