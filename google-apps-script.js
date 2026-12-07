@@ -85,8 +85,33 @@ function doPost(e) {
 }
 
 function doGet() {
-  return ContentService.createTextOutput(JSON.stringify({ ok: true, service: 'prisma-tech-profile' }))
-    .setMimeType(ContentService.MimeType.JSON);
+  try {
+    const sheet = getSheet_();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) {
+      return ContentService.createTextOutput(JSON.stringify({ ok: true, submissions: [] }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // raw_json is column 19 (1-based)
+    const values = sheet.getRange(2, 19, lastRow - 1, 1).getValues();
+    const submissions = [];
+    for (let i = 0; i < values.length; i++) {
+      const raw = values[i][0];
+      if (!raw) continue;
+      try {
+        submissions.push(JSON.parse(String(raw)));
+      } catch (err) {
+        // skip malformed rows
+      }
+    }
+
+    return ContentService.createTextOutput(JSON.stringify({ ok: true, submissions: submissions }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err), submissions: [] }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 function getSheet_() {

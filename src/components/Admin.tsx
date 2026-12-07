@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowRight, Download, RotateCcw, Upload } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Download, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -14,19 +14,30 @@ import {
   YN,
   getMemberLevel,
   getSkillTags,
-  getSubmissions,
-  storage,
 } from '../data/profileData';
+
+const SUBMIT_URL = (import.meta.env.VITE_SUBMIT_URL as string | undefined)?.trim();
+
+async function fetchRemoteSubmissions(): Promise<Submission[]> {
+  if (!SUBMIT_URL) return [];
+  const res = await fetch(SUBMIT_URL, { method: 'GET', cache: 'no-store' });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data || !Array.isArray(data.submissions)) return [];
+  return data.submissions as Submission[];
+}
 
 interface AdminProps {
   onBack: () => void;
 }
 
 export function Admin({ onBack }: AdminProps) {
-  const [subs, setSubs] = useState<Submission[]>(() => getSubmissions());
+  const [subs, setSubs] = useState<Submission[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState('');
   const [importNote, setImportNote] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [remoteStatus, setRemoteStatus] = useState<string | null>(null);
   const [filters, setFilters] = useState({
     q: '',
     mj: '',
@@ -52,10 +63,53 @@ export function Admin({ onBack }: AdminProps) {
       (!filters.hr || String(d.com.h) === filters.hr)
   );
 
+  const mergeSubmissions = (remote: Submission[], local: Submission[]) => {
+    const byId = new Map<string, Submission>();
+    // local first so local admin edits (status/notes/assign) can be preserved
+    for (const s of local) if (s && s.id) byId.set(s.id, s);
+    for (const s of remote) {
+      if (!s || !s.id) continue;
+      const existing = byId.get(s.id);
+      if (existing) {
+        byId.set(s.id, { ...s, admin: existing.admin || s.admin || { status: 0, notes: [], assign: '' } });
+      } else {
+        byId.set(s.id, {
+          ...s,
+          admin: s.admin || { status: 0, notes: [], assign: '' },
+        });
+      }
+    }
+    return Array.from(byId.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
+  };
+
+  const loadRemote = async (silent = false) => {
+    if (!SUBMIT_URL) {
+      if (!silent) setRemoteStatus('رابط Google Sheet غير مضبوط (VITE_SUBMIT_URL).');
+      return;
+    }
+    if (!silent) setLoading(true);
+    try {
+      const remote = await fetchRemoteSubmissions();
+      setSubs(mergeSubmissions(remote, []));
+      setRemoteStatus(`تم التحديث من Google Sheet (${remote.length}).`);
+    } catch {
+      if (!silent) setRemoteStatus('تعذر تحميل البيانات من Google Sheet.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadRemote();
+    const t = window.setInterval(() => {
+      void loadRemote(true);
+    }, 20000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const updateMember = (id: string, updater: (item: Submission) => Submission) => {
-    const next = subs.map((item) => (item.id === id ? updater(item) : item));
-    setSubs(next);
-    storage.set('athar_subs', next);
+    setSubs((prev) => prev.map((item) => (item.id === id ? updater(item) : item)));
   };
 
   const mergeImported = (incoming: Submission[]) => {
@@ -69,9 +123,7 @@ export function Admin({ onBack }: AdminProps) {
         added++;
       }
     }
-    const next = Array.from(byId.values()).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    setSubs(next);
-    storage.set('athar_subs', next);
+    setSubs(Array.from(byId.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || '')));
     return added;
   };
 
@@ -327,6 +379,15 @@ export function Admin({ onBack }: AdminProps) {
                   الأعضاء ({filtered.length} / {subs.length})
                 </h2>
                 <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void loadRemote()}
+                    disabled={loading}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-gray-300 hover:border-primary disabled:opacity-60"
+                  >
+                    <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+                    <span>{loading ? 'جارٍ التحميل...' : 'تحديث'}</span>
+                  </button>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-gray-300 hover:border-primary">
                     <Upload className="h-3.5 w-3.5" />
                     <span>استيراد JSON</span>
@@ -370,6 +431,7 @@ export function Admin({ onBack }: AdminProps) {
                   </button>
                 </div>
               </div>
+              {remoteStatus && <p className="mb-2 text-xs text-primary/80">{remoteStatus}</p>}
               {importNote && <p className="mb-3 text-xs text-primary/80">{importNote}</p>}
 
               <input
