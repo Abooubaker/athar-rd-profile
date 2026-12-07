@@ -33,38 +33,17 @@ create index if not exists submissions_created_at_idx
 create index if not exists submissions_phone_idx
   on public.submissions (phone);
 
-alter table public.submissions enable row level security;
+-- Access is controlled with table grants instead of RLS:
+-- - public can only INSERT
+-- - authenticated admins can SELECT + UPDATE
+alter table public.submissions disable row level security;
 
--- Anyone can submit, but cannot set admin-only fields.
 drop policy if exists "public can submit" on public.submissions;
-create policy "public can submit"
-  on public.submissions
-  for insert
-  to anon, authenticated
-  with check (
-    id <> ''
-    and admin_status = 0
-    and admin_notes = '[]'::jsonb
-    and admin_assign = ''
-  );
-
--- Only signed-in admin users can read submissions.
 drop policy if exists "admins can read" on public.submissions;
-create policy "admins can read"
-  on public.submissions
-  for select
-  to authenticated
-  using (true);
-
--- Only signed-in admin users can update the admin fields.
 drop policy if exists "admins can update" on public.submissions;
-create policy "admins can update"
-  on public.submissions
-  for update
-  to authenticated
-  using (true)
-  with check (true);
+
+revoke all on public.submissions from anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
-grant insert on public.submissions to anon;
-grant select, insert, update on public.submissions to authenticated;
+grant insert on public.submissions to public;
+grant select, update on public.submissions to authenticated;
