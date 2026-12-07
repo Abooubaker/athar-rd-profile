@@ -12,7 +12,7 @@
  * 6. After any code change: Manage deployments -> Edit -> Version: New version -> Deploy.
  */
 
-const SHEET_ID = '1ArVlAdlKpifd5vBvRxvYY3ttlk1ChdCbMB8flV4eeho';
+const SHEET_ID = '1ys784Frpxgh1G3Hx3zzQp9_-sB_7niPSqdv2UdNF1rI';
 const SHEET_NAME = 'Submissions';
 
 function setup() {
