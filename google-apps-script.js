@@ -1,10 +1,6 @@
 /**
  * Google Apps Script Web App for ATHAR R&D profile submissions.
  *
- * IMPORTANT: create this script from the spreadsheet itself:
- *   Open the Google Sheet -> Extensions -> Apps Script.
- * This makes the script bound to that sheet, so it cannot write to the wrong one.
- *
  * Setup:
  * 1. Paste this code, save.
  * 2. Run setup() once (approve permissions).
@@ -15,8 +11,8 @@
  * 5. After any code change: Manage deployments -> Edit -> Version: New version -> Deploy.
  */
 
-// Used only if the script ever runs outside a bound spreadsheet.
-const FALLBACK_SHEET_ID = '1ys784Frpxgh1G3Hx3zzQp9_-sB_7niPSqdv2UdNF1rI';
+// Pinned to this exact spreadsheet. Writes to its first tab (gid=0).
+const SHEET_ID = '1ys784Frpxgh1G3Hx3zzQp9_-sB_7niPSqdv2UdNF1rI';
 
 function setup() {
   const sheet = getSheet_();
@@ -130,7 +126,5 @@ function doGet() {
 }
 
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(FALLBACK_SHEET_ID);
-  const named = ss.getSheetByName('Submissions');
-  return named || ss.getSheets()[0];
+  return SpreadsheetApp.openById(SHEET_ID).getSheets()[0];
 }
