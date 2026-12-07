@@ -1,20 +1,18 @@
 /**
- * Google Apps Script Web App for Prisma Tech Profile submissions.
+ * Google Apps Script Web App for ATHAR R&D profile submissions.
  *
  * Setup:
- * 1. Create a Google Sheet.
- * 2. Extensions -> Apps Script, paste this code, save.
- * 3. (Optional) Run setup() once to create headers.
+ * 1. Open the Google Sheet -> Extensions -> Apps Script.
+ * 2. Paste this code, save.
+ * 3. Run setup() once to create the "Submissions" tab/headers (approve permissions).
  * 4. Deploy -> New deployment -> Type: Web app
  *    - Execute as: Me
  *    - Who has access: Anyone
- * 5. Copy the Web app URL and set it as:
- *    - GitHub repo secret: VITE_SUBMIT_URL
- *    - or local .env: VITE_SUBMIT_URL=https://script.google.com/macros/s/.../exec
- *
- * The frontend sends a JSON payload as text/plain.
+ * 5. Copy the Web app URL and set it as GitHub repo secret: VITE_SUBMIT_URL
+ * 6. After any code change: Manage deployments -> Edit -> Version: New version -> Deploy.
  */
 
+const SHEET_ID = '1ArVlAdlKpifd5vBvRxvYY3ttlk1ChdCbMB8flV4eeho';
 const SHEET_NAME = 'Submissions';
 
 function setup() {
@@ -55,7 +53,6 @@ function doPost(e) {
     const info = data.info || {};
     const dir = data.dir || {};
     const com = data.com || {};
-    const admin = data.admin || {};
 
     sheet.appendRow([
       data.date || new Date().toISOString(),
@@ -93,6 +90,6 @@ function doGet() {
 }
 
 function getSheet_() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = SpreadsheetApp.openById(SHEET_ID);
   return ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
 }
