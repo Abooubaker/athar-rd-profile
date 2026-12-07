@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -29,7 +29,7 @@ interface QuestionnaireProps {
   onOpenAdmin: () => void;
 }
 
-export function Questionnaire(_props: QuestionnaireProps) {
+export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
   const [draft, setDraft] = useState<DraftProfile>(() =>
     storage.get<DraftProfile>('ta_draft', freshDraft())
   );
@@ -193,6 +193,17 @@ export function Questionnaire(_props: QuestionnaireProps) {
       <div className="bg-noise pointer-events-none absolute inset-0 opacity-[0.15]" />
 
       <div className="relative z-10 mx-auto max-w-4xl">
+        <div className="mb-4 flex justify-end">
+          <button
+            type="button"
+            onClick={onOpenAdmin}
+            className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#101010] px-3.5 py-1.5 text-xs text-gray-300 transition hover:border-primary hover:text-primary"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            <span>لوحة الإدارة</span>
+          </button>
+        </div>
+
         {/* Section Heading */}
         <div className="mb-10 flex flex-col items-center text-center">
           <div className="mb-3">
