@@ -34,8 +34,9 @@ jobs:
         env:
           # Custom domain uses root '/'. For a github.io/project URL, set to '/athar-rd-profile/'.
           VITE_BASE: /
-          # Set this repo secret to your Google Apps Script web app URL to record submissions.
-          VITE_SUBMIT_URL: ${{ secrets.VITE_SUBMIT_URL }}
+          # Set these repo secrets to your Supabase project values.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

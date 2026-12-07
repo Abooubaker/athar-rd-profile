@@ -20,32 +20,10 @@ import {
   YN,
   freshDraft,
   getSkillTags,
-  getSubmissions,
   storage,
 } from '../data/profileData';
+import { submitSubmission } from '../lib/submissions';
 import { WordsPullUpMultiStyle } from './WordsPullUpMultiStyle';
-
-const SUBMIT_URL = (import.meta.env.VITE_SUBMIT_URL as string | undefined)?.trim();
-
-async function submitToSheet(submission: Submission) {
-  if (!SUBMIT_URL) return { ok: false as const, skipped: true as const };
-  const payload = {
-    ...submission,
-    interestSummary: INT.filter((q) => submission.int[q.id] !== undefined && submission.int[q.id] < 2).map(
-      (q) => q.q.replace('هل عندك اهتمام ب', '').replace('؟', '')
-    ),
-    skillTags: getSkillTags(submission.sk),
-    experienceSummary: submission.exps.map((x) => `${x.n || '—'} (${x.y || '—'}) - ${x.r || '—'}`),
-  };
-  // text/plain avoids CORS preflight for Google Apps Script web apps.
-  await fetch(SUBMIT_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(payload),
-  });
-  return { ok: true as const, skipped: false as const };
-}
 
 interface QuestionnaireProps {
   onOpenAdmin: () => void;
@@ -59,6 +37,7 @@ export function Questionnaire(_props: QuestionnaireProps) {
   const [done, setDone] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitNote, setSubmitNote] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const saveDraft = (next: DraftProfile) => {
     setDraft(next);
@@ -174,7 +153,7 @@ export function Questionnaire(_props: QuestionnaireProps) {
   const handleSubmit = async () => {
     setSubmitting(true);
     setSubmitNote(null);
-    const current = getSubmissions();
+    setSubmitError(null);
     const cleanedSkills = Object.fromEntries(
       Object.entries(draft.sk).filter(([, k]) => k.l >= 0)
     );
@@ -190,20 +169,16 @@ export function Questionnaire(_props: QuestionnaireProps) {
       com: draft.com,
       admin: { status: 0, notes: [], assign: '' },
     };
-    storage.set('athar_subs', [...current, submission]);
     try {
-      const res = await submitToSheet(submission);
-      if (res.skipped) {
-        setSubmitNote('تم حفظ الملف محلياً.');
-      } else {
-        setSubmitNote('تم إرسال الملف بنجاح.');
-      }
-    } catch {
-      setSubmitNote('تم الحفظ محلياً، لكن تعذر الإرسال. حاول مرة أخرى.');
-    } finally {
+      await submitSubmission(submission);
+      setSubmitNote('تم إرسال الملف بنجاح.');
       saveDraft(freshDraft());
-      setSubmitting(false);
       setDone(true);
+    } catch (err) {
+      console.error(err);
+      setSubmitError('تعذر إرسال الملف. تحقق من الاتصال وحاول مرة أخرى.');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -1064,6 +1039,9 @@ export function Questionnaire(_props: QuestionnaireProps) {
                   </button>
                 )}
               </div>
+              {submitError && (
+                <p className="mt-3 text-center text-xs text-red-400">{submitError}</p>
+              )}
             </>
           )}
         </div>

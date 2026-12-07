@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { ArrowRight, Download, RefreshCw, RotateCcw, Upload } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { ArrowRight, Download, Lock, LogOut, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import {
   AL,
   AREAS,
@@ -15,23 +16,160 @@ import {
   getMemberLevel,
   getSkillTags,
 } from '../data/profileData';
-
-const SUBMIT_URL = (import.meta.env.VITE_SUBMIT_URL as string | undefined)?.trim();
-
-async function fetchRemoteSubmissions(): Promise<Submission[]> {
-  if (!SUBMIT_URL) return [];
-  const res = await fetch(SUBMIT_URL, { method: 'GET', cache: 'no-store' });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  if (!data || !Array.isArray(data.submissions)) return [];
-  return data.submissions as Submission[];
-}
+import { listSubmissions, saveAdminFields } from '../lib/submissions';
+import { supabase, supabaseReady } from '../lib/supabase';
 
 interface AdminProps {
   onBack: () => void;
 }
 
 export function Admin({ onBack }: AdminProps) {
+  const [session, setSession] = useState<Session | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) {
+      setChecking(false);
+      return;
+    }
+
+    let active = true;
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      setSession(data.session);
+      setChecking(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, []);
+
+  const signIn = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setAuthLoading(true);
+    setAuthError(null);
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (error) setAuthError('بيانات الدخول غير صحيحة.');
+    setAuthLoading(false);
+  };
+
+  const signOut = () => {
+    void supabase?.auth.signOut();
+  };
+
+  if (!supabaseReady) {
+    return (
+      <section dir="rtl" className="flex min-h-screen items-center justify-center bg-black px-4 text-[#E1E0CC]">
+        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#101010] p-6 text-center">
+          <Lock className="mx-auto mb-3 h-6 w-6 text-primary" />
+          <h1 className="text-xl">Supabase غير مضبوط</h1>
+          <p className="mt-2 text-sm text-gray-400">
+            أضف VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY ثم أعد النشر.
+          </p>
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs text-primary"
+          >
+            <ArrowRight className="h-4 w-4" />
+            العودة
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  if (checking) {
+    return (
+      <section dir="rtl" className="flex min-h-screen items-center justify-center bg-black text-sm text-gray-400">
+        جارٍ التحقق...
+      </section>
+    );
+  }
+
+  if (!session) {
+    return (
+      <section dir="rtl" className="relative flex min-h-screen items-center justify-center bg-black px-4 py-12 text-[#E1E0CC]">
+        <div className="bg-noise pointer-events-none fixed inset-0 opacity-[0.12]" />
+        <div className="relative z-10 w-full max-w-md">
+          <button
+            type="button"
+            onClick={onBack}
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#101010] px-4 py-2 text-xs text-primary"
+          >
+            <ArrowRight className="h-4 w-4" />
+            العودة للاستبيان
+          </button>
+
+          <form onSubmit={signIn} className="rounded-2xl border border-white/10 bg-[#101010] p-6 sm:p-8">
+            <h1 className="text-2xl font-normal">لوحة الإدارة</h1>
+            <p className="mt-2 text-sm text-gray-400">سجّل الدخول لعرض الاستجابات.</p>
+
+            <div className="mt-6 space-y-3">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="البريد الإلكتروني"
+                autoComplete="username"
+                required
+                dir="ltr"
+                className="w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-3 text-left text-sm text-[#E1E0CC] outline-none focus:border-primary"
+              />
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="كلمة المرور"
+                autoComplete="current-password"
+                required
+                dir="ltr"
+                className="w-full rounded-xl border border-white/10 bg-[#212121] px-4 py-3 text-left text-sm text-[#E1E0CC] outline-none focus:border-primary"
+              />
+            </div>
+
+            {authError && <p className="mt-3 text-xs text-red-400">{authError}</p>}
+
+            <button
+              type="submit"
+              disabled={authLoading}
+              className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-black disabled:opacity-60"
+            >
+              <Lock className="h-4 w-4" />
+              {authLoading ? 'جارٍ الدخول...' : 'دخول'}
+            </button>
+
+            <p className="mt-4 text-center text-[11px] leading-relaxed text-gray-500">
+              يتم إنشاء حساب الإدارة من Supabase → Authentication → Users.
+            </p>
+          </form>
+        </div>
+      </section>
+    );
+  }
+
+  return <AdminPanel onBack={onBack} onSignOut={signOut} email={session.user.email || ''} />;
+}
+
+function AdminPanel({
+  onBack,
+  onSignOut,
+  email,
+}: AdminProps & { onSignOut: () => void; email: string }) {
   const [subs, setSubs] = useState<Submission[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [noteInput, setNoteInput] = useState('');
@@ -63,37 +201,14 @@ export function Admin({ onBack }: AdminProps) {
       (!filters.hr || String(d.com.h) === filters.hr)
   );
 
-  const mergeSubmissions = (remote: Submission[], local: Submission[]) => {
-    const byId = new Map<string, Submission>();
-    // local first so local admin edits (status/notes/assign) can be preserved
-    for (const s of local) if (s && s.id) byId.set(s.id, s);
-    for (const s of remote) {
-      if (!s || !s.id) continue;
-      const existing = byId.get(s.id);
-      if (existing) {
-        byId.set(s.id, { ...s, admin: existing.admin || s.admin || { status: 0, notes: [], assign: '' } });
-      } else {
-        byId.set(s.id, {
-          ...s,
-          admin: s.admin || { status: 0, notes: [], assign: '' },
-        });
-      }
-    }
-    return Array.from(byId.values()).sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.id || '').localeCompare(a.id || ''));
-  };
-
   const loadRemote = async (silent = false) => {
-    if (!SUBMIT_URL) {
-      if (!silent) setRemoteStatus('رابط Google Sheet غير مضبوط (VITE_SUBMIT_URL).');
-      return;
-    }
     if (!silent) setLoading(true);
     try {
-      const remote = await fetchRemoteSubmissions();
-      setSubs(mergeSubmissions(remote, []));
-      setRemoteStatus(`تم التحديث من Google Sheet (${remote.length}).`);
+      const remote = await listSubmissions();
+      setSubs(remote);
+      setRemoteStatus(`تم التحديث من Supabase (${remote.length}).`);
     } catch {
-      if (!silent) setRemoteStatus('تعذر تحميل البيانات من Google Sheet.');
+      if (!silent) setRemoteStatus('تعذر تحميل البيانات من Supabase.');
     } finally {
       if (!silent) setLoading(false);
     }
@@ -109,7 +224,11 @@ export function Admin({ onBack }: AdminProps) {
   }, []);
 
   const updateMember = (id: string, updater: (item: Submission) => Submission) => {
-    setSubs((prev) => prev.map((item) => (item.id === id ? updater(item) : item)));
+    const current = subs.find((item) => item.id === id);
+    if (!current) return;
+    const next = updater(current);
+    setSubs((prev) => prev.map((item) => (item.id === id ? next : item)));
+    void saveAdminFields(next).catch(() => setRemoteStatus('تعذر حفظ تعديلات الإدارة.'));
   };
 
   const mergeImported = (incoming: Submission[]) => {
@@ -216,7 +335,19 @@ export function Admin({ onBack }: AdminProps) {
             <ArrowRight className="h-4 w-4" />
             <span>العودة للاستبيان</span>
           </button>
-          <span className="text-xs tracking-widest text-gray-500">ATHAR · R&amp;D ADMIN</span>
+          <div className="flex items-center gap-2">
+            <span className="hidden text-xs tracking-widest text-gray-500 sm:inline">
+              {email || 'ATHAR · R&D ADMIN'}
+            </span>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#101010] px-3 py-2 text-xs text-gray-300 transition hover:border-primary"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>خروج</span>
+            </button>
+          </div>
         </div>
 
         {opened ? (
