@@ -35,9 +35,15 @@ export function ProjectsManager({
   const [message, setMessage] = useState<string | null>(null);
   const [newRequirements, setNewRequirements] = useState('');
   const [openSignup, setOpenSignup] = useState<string | null>(null);
+  const [projectFilter, setProjectFilter] = useState('all');
 
   useEffect(() => setProjectRows(projects), [projects]);
   useEffect(() => setRequirementRows(requirements), [requirements]);
+
+  const visibleSignups =
+    projectFilter === 'all'
+      ? signups
+      : signups.filter((signup) => signup.projectId === projectFilter);
 
   const patchProject = (id: string, values: Partial<Project>) =>
     setProjectRows((prev) => prev.map((row) => (row.id === id ? { ...row, ...values } : row)));
@@ -346,9 +352,43 @@ export function ProjectsManager({
       )}
 
       {view === 'signups' && (
-        <div className="overflow-x-auto rounded-2xl border border-white/10 bg-[#101010] p-4">
-          {signups.length === 0 ? (
-            <p className="py-6 text-center text-xs text-gray-500">ما في تسجيلات لسه.</p>
+        <div className="space-y-4 rounded-2xl border border-white/10 bg-[#101010] p-4">
+          <div>
+            <p className="mb-2 text-xs text-primary">فلترة التسجيلات حسب المشروع:</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setProjectFilter('all')}
+                className={`rounded-full border px-3.5 py-1.5 text-xs transition ${
+                  projectFilter === 'all'
+                    ? 'border-primary bg-primary font-medium text-black'
+                    : 'border-white/15 text-gray-300 hover:border-primary'
+                }`}
+              >
+                الكل ({signups.length})
+              </button>
+              {projects.map((project) => (
+                <button
+                  key={project.id}
+                  type="button"
+                  onClick={() => setProjectFilter(project.id)}
+                  className={`rounded-full border px-3.5 py-1.5 text-xs transition ${
+                    projectFilter === project.id
+                      ? 'border-primary bg-primary font-medium text-black'
+                      : 'border-white/15 text-gray-300 hover:border-primary'
+                  }`}
+                >
+                  {project.name} ({signups.filter((signup) => signup.projectId === project.id).length})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+          {visibleSignups.length === 0 ? (
+            <p className="py-6 text-center text-xs text-gray-500">
+              {projectFilter === 'all' ? 'ما في تسجيلات لسه.' : 'ما في تسجيلات لهذا المشروع.'}
+            </p>
           ) : (
             <table className="w-full text-right text-xs sm:text-sm">
               <thead>
@@ -361,7 +401,7 @@ export function ProjectsManager({
                 </tr>
               </thead>
               <tbody>
-                {signups.map((signup) => (
+                {visibleSignups.map((signup) => (
                   <Fragment key={signup.id}>
                     <tr className="border-b border-white/5">
                       <td className="p-3">{signup.name}</td>
@@ -416,6 +456,7 @@ export function ProjectsManager({
               </tbody>
             </table>
           )}
+          </div>
         </div>
       )}
     </div>
