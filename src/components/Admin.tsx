@@ -213,6 +213,7 @@ function AdminPanel({
     cp: '',
     sp: '',
     hr: '',
+    st: '',
   });
 
   const isComp = (d: Submission) => d.types.some((t) => t === 'comp' || t === 'rob');
@@ -226,7 +227,8 @@ function AdminPanel({
       (!filters.lv || getMemberLevel(d) === filters.lv) &&
       (!filters.cp || (filters.cp === '1') === isComp(d)) &&
       (!filters.sp || d.dir.p === filters.sp) &&
-      (!filters.hr || String(d.com.h) === filters.hr)
+      (!filters.hr || String(d.com.h) === filters.hr) &&
+      (!filters.st || String(d.admin.status) === filters.st)
   );
 
   const loadRemote = async (silent = false) => {
@@ -737,6 +739,7 @@ function AdminPanel({
                         cp: '',
                         sp: '',
                         hr: '',
+                        st: '',
                       })
                     }
                     className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-xs text-gray-300 hover:border-primary"
@@ -850,6 +853,22 @@ function AdminPanel({
                   {HRS.map((h, i) => (
                     <option key={h} value={String(i)}>
                       {h}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={filters.st}
+                  onChange={(e) => setFilters({ ...filters, st: e.target.value })}
+                  className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
+                >
+                  <option value="">الحالة</option>
+                  {[
+                    { value: '3', label: 'معيّن لكورس' },
+                    { value: '4', label: 'معيّن لمشروع' },
+                  ].map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
                     </option>
                   ))}
                 </select>
