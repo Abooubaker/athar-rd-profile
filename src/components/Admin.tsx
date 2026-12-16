@@ -2,28 +2,42 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { ArrowRight, Download, Lock, LogOut, RefreshCw, RotateCcw, Upload } from 'lucide-react';
 import {
-  AL,
-  AREAS,
   BASIS,
   COMM,
   GL,
   HRS,
   INT,
   LAB,
+  MAJORS,
   STS,
   Submission,
+  YEARS,
   YN,
+  classificationLabel,
+  defaultCatalog,
   getMemberLevel,
   getSkillTags,
+  type Classification,
+  type FormMode,
+  type Project,
+  type ProjectSubmission,
+  type Requirement,
 } from '../data/profileData';
-import { listSubmissions, saveAdminFields } from '../lib/submissions';
+import { fetchCatalog, fetchProjectSignups } from '../lib/catalog';
+import { deleteSubmission, listSubmissions, saveSubmission } from '../lib/submissions';
 import { supabase, supabaseReady } from '../lib/supabase';
+import { ClassificationEditor } from './admin/ClassificationEditor';
+import { ConfirmButton } from './admin/ConfirmButton';
+import { FormModeToggle } from './admin/FormModeToggle';
+import { ProjectsManager } from './admin/ProjectsManager';
 
 interface AdminProps {
   onBack: () => void;
+  mode: FormMode;
+  onModeChange: (mode: FormMode) => void;
 }
 
-export function Admin({ onBack }: AdminProps) {
+export function Admin({ onBack, mode, onModeChange }: AdminProps) {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [email, setEmail] = useState('');
@@ -162,13 +176,23 @@ export function Admin({ onBack }: AdminProps) {
     );
   }
 
-  return <AdminPanel onBack={onBack} onSignOut={signOut} email={session.user.email || ''} />;
+  return (
+    <AdminPanel
+      onBack={onBack}
+      onSignOut={signOut}
+      email={session.user.email || ''}
+      mode={mode}
+      onModeChange={onModeChange}
+    />
+  );
 }
 
 function AdminPanel({
   onBack,
   onSignOut,
   email,
+  mode,
+  onModeChange,
 }: AdminProps & { onSignOut: () => void; email: string }) {
   const [subs, setSubs] = useState<Submission[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -176,6 +200,10 @@ function AdminPanel({
   const [importNote, setImportNote] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [remoteStatus, setRemoteStatus] = useState<string | null>(null);
+  const [tab, setTab] = useState<'classification' | 'projects'>('classification');
+  const [classificationView, setClassificationView] = useState<'members' | 'categories'>('members');
+  const [catalog, setCatalog] = useState(defaultCatalog);
+  const [signups, setSignups] = useState<ProjectSubmission[]>([]);
   const [filters, setFilters] = useState({
     q: '',
     mj: '',
@@ -216,6 +244,8 @@ function AdminPanel({
 
   useEffect(() => {
     void loadRemote();
+    void fetchCatalog().then(setCatalog).catch(() => undefined);
+    void fetchProjectSignups().then(setSignups).catch(() => undefined);
     const t = window.setInterval(() => {
       void loadRemote(true);
     }, 20000);
@@ -228,7 +258,18 @@ function AdminPanel({
     if (!current) return;
     const next = updater(current);
     setSubs((prev) => prev.map((item) => (item.id === id ? next : item)));
-    void saveAdminFields(next).catch(() => setRemoteStatus('تعذر حفظ تعديلات الإدارة.'));
+    void saveSubmission(next).catch(() => setRemoteStatus('تعذر حفظ تعديلات الإدارة.'));
+  };
+
+  const removeMember = async (id: string) => {
+    try {
+      await deleteSubmission(id);
+      setSubs((prev) => prev.filter((item) => item.id !== id));
+      setOpenId(null);
+      setRemoteStatus('تم حذف العضو.');
+    } catch {
+      setRemoteStatus('تعذر حذف العضو.');
+    }
   };
 
   const mergeImported = (incoming: Submission[]) => {
@@ -295,8 +336,8 @@ function AdminPanel({
         getSkillTags(d.sk).join('|'),
         getMemberLevel(d),
         isComp(d) ? 'نعم' : 'لا',
-        AL[d.dir.p || ''] || '',
-        AL[d.dir.s || ''] || '',
+        classificationLabel(d.dir.p, catalog.classifications),
+        classificationLabel(d.dir.s, catalog.classifications),
         HRS[d.com.h ?? -1] || '',
         STS[d.admin.status] || '',
         d.admin.assign || '',
@@ -350,6 +391,96 @@ function AdminPanel({
           </div>
         </div>
 
+        <div className="mb-5">
+          <FormModeToggle mode={mode} onChange={onModeChange} />
+        </div>
+
+        <div className="mb-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('classification');
+              setOpenId(null);
+            }}
+            className={`rounded-full border px-5 py-2 text-xs transition ${
+              tab === 'classification'
+                ? 'border-primary bg-primary font-medium text-black'
+                : 'border-white/15 text-gray-300 hover:border-primary'
+            }`}
+          >
+            التصنيف
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab('projects');
+              setOpenId(null);
+            }}
+            className={`rounded-full border px-5 py-2 text-xs transition ${
+              tab === 'projects'
+                ? 'border-primary bg-primary font-medium text-black'
+                : 'border-white/15 text-gray-300 hover:border-primary'
+            }`}
+          >
+            المشاريع
+          </button>
+        </div>
+
+        {tab === 'projects' ? (
+          <ProjectsManager
+            projects={catalog.projects}
+            requirements={catalog.requirements}
+            signups={signups}
+            onProjectsChange={(projects: Project[]) =>
+              setCatalog((prev) => ({ ...prev, projects }))
+            }
+            onRequirementsChange={(requirements: Requirement[]) =>
+              setCatalog((prev) => ({ ...prev, requirements }))
+            }
+            onSignupsChange={setSignups}
+          />
+        ) : (
+          <>
+            <div className="mb-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setClassificationView('members');
+                  setOpenId(null);
+                }}
+                className={`rounded-full border px-4 py-1.5 text-xs transition ${
+                  classificationView === 'members'
+                    ? 'border-primary bg-primary font-medium text-black'
+                    : 'border-white/15 text-gray-300 hover:border-primary'
+                }`}
+              >
+                الأعضاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setClassificationView('categories');
+                  setOpenId(null);
+                }}
+                className={`rounded-full border px-4 py-1.5 text-xs transition ${
+                  classificationView === 'categories'
+                    ? 'border-primary bg-primary font-medium text-black'
+                    : 'border-white/15 text-gray-300 hover:border-primary'
+                }`}
+              >
+                التصنيفات
+              </button>
+            </div>
+
+            {classificationView === 'categories' ? (
+              <ClassificationEditor
+                items={catalog.classifications}
+                onItemsChange={(classifications: Classification[]) =>
+                  setCatalog((prev) => ({ ...prev, classifications }))
+                }
+              />
+            ) : (
+              <>
         {opened ? (
           <div className="space-y-4">
             <button
@@ -361,12 +492,72 @@ function AdminPanel({
             </button>
 
             <div className="space-y-5 rounded-2xl border border-white/10 bg-[#101010] p-6 sm:p-8">
-              <div>
-                <h2 className="text-2xl font-normal">{opened.info.name}</h2>
-                <p className="mt-1 text-xs text-gray-400">
-                  {opened.info.phone || opened.info.email || '—'} · {opened.info.major} ·{' '}
-                  {opened.info.year}
-                </p>
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-2xl font-normal">تعديل عضو</h2>
+                  <ConfirmButton onConfirm={() => removeMember(opened.id)} confirmLabel="تأكيد حذف العضو" />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <input
+                    type="text"
+                    value={opened.info.name || ''}
+                    onChange={(e) =>
+                      updateMember(opened.id, (item) => ({
+                        ...item,
+                        info: { ...item.info, name: e.target.value },
+                      }))
+                    }
+                    placeholder="الاسم الكامل"
+                    className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                  />
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={opened.info.phone || ''}
+                    onChange={(e) =>
+                      updateMember(opened.id, (item) => ({
+                        ...item,
+                        info: { ...item.info, phone: e.target.value },
+                      }))
+                    }
+                    placeholder="phone"
+                    className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-left text-sm text-[#E1E0CC]"
+                  />
+                  <select
+                    value={opened.info.major || ''}
+                    onChange={(e) =>
+                      updateMember(opened.id, (item) => ({
+                        ...item,
+                        info: { ...item.info, major: e.target.value },
+                      }))
+                    }
+                    className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                  >
+                    <option value="">التخصص</option>
+                    {MAJORS.map((major) => (
+                      <option key={major} value={major}>
+                        {major}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={opened.info.year || ''}
+                    onChange={(e) =>
+                      updateMember(opened.id, (item) => ({
+                        ...item,
+                        info: { ...item.info, year: e.target.value },
+                      }))
+                    }
+                    className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-sm text-[#E1E0CC]"
+                  >
+                    <option value="">السنة</option>
+                    {YEARS.map((year) => (
+                      <option key={year} value={year}>
+                        {year}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div>
@@ -407,7 +598,7 @@ function AdminPanel({
                         className="rounded-xl border border-white/10 bg-[#212121] p-3 text-xs leading-relaxed text-gray-300"
                       >
                         <strong className="text-[#E1E0CC]">{x.n}</strong> ({x.y || '—'}) ·{' '}
-                        {AL[x.a || ''] || '—'}
+                        {classificationLabel(x.a, catalog.classifications)}
                         <br />
                         الدور: {x.r || '—'}
                         <br />
@@ -422,7 +613,8 @@ function AdminPanel({
 
               <div className="text-xs text-gray-300">
                 <h3 className="mb-1 text-sm text-primary">التخصص والالتزام</h3>
-                {AL[opened.dir.p || ''] || '—'} / {AL[opened.dir.s || ''] || '—'} ·{' '}
+                {classificationLabel(opened.dir.p, catalog.classifications)} /{' '}
+                {classificationLabel(opened.dir.s, catalog.classifications)} ·{' '}
                 {BASIS[opened.dir.b ?? -1] || ''}
                 <br />
                 {COMM[opened.com.c ?? -1]} · {HRS[opened.com.h ?? -1]} · مسابقات:{' '}
@@ -642,9 +834,9 @@ function AdminPanel({
                   className="rounded-xl border border-white/10 bg-[#212121] px-3 py-2 text-xs text-[#E1E0CC]"
                 >
                   <option value="">التخصص المفضل</option>
-                  {AREAS.map(([k, l]) => (
-                    <option key={k} value={k}>
-                      {l}
+                  {catalog.classifications.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
                     </option>
                   ))}
                 </select>
@@ -686,7 +878,9 @@ function AdminPanel({
                       <td className="p-3">{d.info.name}</td>
                       <td className="p-3 text-gray-300">{d.info.major}</td>
                       <td className="p-3 text-primary">{getMemberLevel(d)}</td>
-                      <td className="p-3 text-gray-300">{AL[d.dir.p || ''] || ''}</td>
+                      <td className="p-3 text-gray-300">
+                        {classificationLabel(d.dir.p, catalog.classifications)}
+                      </td>
                       <td className="p-3 text-gray-300">{HRS[d.com.h ?? -1] || ''}</td>
                       <td className="p-3 text-primary">{STS[d.admin.status]}</td>
                     </tr>
@@ -695,6 +889,10 @@ function AdminPanel({
               </table>
             </div>
           </div>
+        )}
+              </>
+            )}
+          </>
         )}
       </div>
     </section>

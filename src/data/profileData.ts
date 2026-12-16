@@ -344,3 +344,230 @@ export const getSkillTags = (sk: Record<string, SkillEntry>) =>
   Object.entries(sk)
     .filter(([, k]) => k.l >= 0)
     .map(([i, k]) => `${i.startsWith('other_') ? k.n || 'أخرى' : LAB[i] || i} (${LV[k.l]})`);
+
+/* -------------------------------------------------------------------------- */
+/* Classifications, projects and the public form mode                         */
+/* -------------------------------------------------------------------------- */
+
+export interface Classification {
+  id: string;
+  label: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+}
+
+// The ids match the old AREAS keys so existing submissions keep their labels.
+export const DEFAULT_CLASSIFICATIONS: Classification[] = [
+  {
+    id: 'cls_emb',
+    label: 'Embedded Systems',
+    description: 'برمجة المتحكمات والأنظمة اللي تتعامل مع الدنيا من خلال حساسات ومحركات.',
+    sortOrder: 1,
+    active: true,
+  },
+  {
+    id: 'cls_rob',
+    label: 'Robotics and Autonomous Systems',
+    description: 'روبوتات تتحرك وتقرر لحالها بناءً على اللي تشوفه وتحسه حوالينها.',
+    sortOrder: 2,
+    active: true,
+  },
+  {
+    id: 'cls_aut',
+    label: 'Automation and Control',
+    description: 'أنظمة تضبط وتتحكم في العمليات تلقائياً بدون تدخل مستمر من الإنسان.',
+    sortOrder: 3,
+    active: true,
+  },
+  {
+    id: 'cls_hw',
+    label: 'Hardware Technologies',
+    description: 'تصميم الدوائر واللوحات الإلكترونية وتجربتها على أرض الواقع.',
+    sortOrder: 4,
+    active: true,
+  },
+  {
+    id: 'cls_mech',
+    label: 'Mechanical and Product Engineering',
+    description: 'تصميم القطع والآليات والمنتجات من الفكرة لحد النموذج اللي تقدر تمسكه.',
+    sortOrder: 5,
+    active: true,
+  },
+  {
+    id: 'cls_sw',
+    label: 'Software and Intelligent Systems',
+    description: 'برمجيات وخوارزميات وحلول ذكية، من الأنظمة المدمجة لحد الذكاء الحاسوبي.',
+    sortOrder: 6,
+    active: true,
+  },
+];
+
+export interface Requirement {
+  id: string;
+  label: string;
+  sortOrder: number;
+}
+
+export const DEFAULT_REQUIREMENTS: Requirement[] = [
+  { id: 'req_arduino', label: 'arduino', sortOrder: 1 },
+  { id: 'req_analog', label: 'analog electronics', sortOrder: 2 },
+  { id: 'req_cad', label: 'cad basics', sortOrder: 3 },
+  { id: 'req_advanced_asm', label: 'advanced assemblies and reverse engineering', sortOrder: 4 },
+  { id: 'req_electrical_design', label: 'electrical design', sortOrder: 5 },
+  { id: 'req_python', label: 'python', sortOrder: 6 },
+  { id: 'req_adv_cpp_arduino', label: 'advanced c++ + arduino', sortOrder: 7 },
+  { id: 'req_kinematics', label: 'Kinematics', sortOrder: 8 },
+  { id: 'req_torque_stress', label: 'Torque & Structural Stress Analysis', sortOrder: 9 },
+  { id: 'req_oop_esp', label: 'oop + esp', sortOrder: 10 },
+  { id: 'req_digital', label: 'digital electronics', sortOrder: 11 },
+  { id: 'req_embedded_c', label: 'embedded c', sortOrder: 12 },
+];
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  sortOrder: number;
+  active: boolean;
+  requirementIds: string[];
+}
+
+// Requirements are separated by commas. A "+" between two skills means they
+// count as ONE requirement (for example: "advanced c++ + arduino").
+export const DEFAULT_PROJECTS: Project[] = [
+  {
+    id: 'prj_line_follower',
+    name: 'Line follower',
+    description:
+      'روبوت صغير يشي على خط أسود مرسوم على أرضية بيضا ويتبعه من غير ما يطلع عنه. هنا نتعلم كيف نقرأ حساسات الخط، ونترجم قراءاتها إلى قرار، ونضبط حركة المحركات لحد ما المشي يصير سلس. المشروع ممتاز إذا تحب تبدأ بالتحكم العملي وتشوف نتيجتك بعينك في دقائق.',
+    sortOrder: 1,
+    active: true,
+    requirementIds: ['req_arduino', 'req_analog', 'req_cad'],
+  },
+  {
+    id: 'prj_hydrolic_lift',
+    name: 'Hydrolic lift',
+    description:
+      'منصة رفع تشتغل بالضغط الهيدروليكي، ونصمم لها الهيكل ودائرة التحكم اللي تطلعها وتنزلها بأمان. هتشتغل على حساسات الموضع والتحكم في الصمامات، وهتشوف كيف يترجم التصميم الميكانيكي إلى حركة فعلية. المشروع يجمع بين الميكانيكا والإلكترونيات في جهاز واحد واضح.',
+    sortOrder: 2,
+    active: true,
+    requirementIds: ['req_arduino', 'req_analog', 'req_cad'],
+  },
+  {
+    id: 'prj_furuta',
+    name: 'Furuta pendulum',
+    description:
+      'نظام تحكم كلاسيكي: ذراع تدور حول محور وفي طرفها بندول لازم يفضل واقف. الفكرة تبدو بسيطة بس موازنة البندول تحتاج نمذجة دقيقة وخوارزمية تحكم وسلاسة في التجميع والتركيب. هنا هتشتغل بـ Python عشان تقرأ الحساسات وتحسب القرار وتطبقه على المحرك في الزمن الحقيقي.',
+    sortOrder: 3,
+    active: true,
+    requirementIds: ['req_advanced_asm', 'req_electrical_design', 'req_python'],
+  },
+  {
+    id: 'prj_sumo_gearbox',
+    name: '2 gear transmission for sumo',
+    description:
+      'ناقل حركة من ترسين لروبوت سومو، لازم يوصل عزم كافي يدفع الروبوت وسط الصدامات من غير ما ينكسر. هتحسب النسب والتورق والقوى على التروس، وتصمم الهيكل اللي يثبتها، وبعدين تبرمج المتحكم اللي يشغّل المحرك بـ C++ متقدم على Arduino. مشروع يدمج الحسابات الهندسية مع التنفيذ العملي.',
+    sortOrder: 4,
+    active: true,
+    requirementIds: [
+      'req_adv_cpp_arduino',
+      'req_kinematics',
+      'req_torque_stress',
+      'req_electrical_design',
+    ],
+  },
+  {
+    id: 'prj_micromouse',
+    name: 'micromouse',
+    description:
+      'فأرة روبوتية صغيرة لازم تكتشف متاهة مجهولة وتحلها وتوصل لأسرع طريق للنهاية. المشروع يجمع بين تجميع دقيق وحساسات مسافة وخوارزميات بحث، مع برمجة كائنية (OOP) على ESP للتحكم والاتصال. إذا تحب الذكاء والهاردوير مع بعض، هذا مشروعك.',
+    sortOrder: 5,
+    active: true,
+    requirementIds: ['req_oop_esp', 'req_advanced_asm', 'req_electrical_design'],
+  },
+  {
+    id: 'prj_8bit',
+    name: '8 bit computer',
+    description:
+      'بناء كمبيوتر 8 بت من الصفر: ساعة توقيت، سجلات، ذاكرة، وحدة حساب ومنطق، وخطوات تنفيذ الأوامر. هتعرف من الداخل كيف الجهاز يقرأ تعليماتك وينفذها فعلياً على مستوى البتات. المشروع يركّز على الإلكترونيات الرقمية وبرمجة Embedded C.',
+    sortOrder: 6,
+    active: true,
+    requirementIds: ['req_digital', 'req_embedded_c'],
+  },
+  {
+    id: 'prj_remote',
+    name: 'remote (for Hydrolic lift project)',
+    description:
+      'ريموت خاص بمشروع الرفع الهيدروليكي، يسمح لك بالتحكم بالمنصة من بعيد بأمان. هتصمم الغلاف والشكل، وهتشتغل على الدائرة اللي ترسل وتستقبل الأوامر وتترجمها إلى حركة للمضخة والصمامات. مشروع صغير بس يكمّل مشروع أكبر ويوضح لك كيف تتواصل الأجهزة مع بعضها.',
+    sortOrder: 7,
+    active: true,
+    requirementIds: ['req_cad', 'req_electrical_design'],
+  },
+  {
+    id: 'prj_ir_amplifier',
+    name: 'sound amplifier via wireless infrared waves',
+    description:
+      'مكبر صوت يوصل الإشارة بالأشعة تحت الحمراء بدل الكابل. هنا هتشتغل على الدوائر التناظرية: تضخيم الإشارة، تصفية التشويش، وتحريك السماعة بكفاءة. المشروع يغطي جزء مهم من الإلكترونيات اللي غالباً ما نشوفه في المشاريع الرقمية.',
+    sortOrder: 8,
+    active: true,
+    requirementIds: ['req_analog'],
+  },
+  {
+    id: 'prj_relay_tictactoe',
+    name: 'relay moe plays tic-tac-toe',
+    description:
+      'لعبة tic-tac-toe بلاعبين آليين مبنيين على الريلايات، يعني المنطق نفسه بيتنفذ بقطع إلكترونية حقيقية بدل كود. هتصمم دوائر الريلاي اللي تحفظ الحالة وتقرر الحركة، وده تمرين ممتاز على التفكير المنطقي والإلكترونيات التناظرية.',
+    sortOrder: 9,
+    active: true,
+    requirementIds: ['req_analog'],
+  },
+  {
+    id: 'prj_arm_robot',
+    name: 'arm robot',
+    description:
+      'ذراع روبوتية بعدد مفاصل تتحرك لالتقاط أشياء أو رسم مسار معين. هنا هتصمم القطع الميكانيكية، توصل المحركات والحساسات، وتكتب كود الحركة على Arduino. المشروع يلمّ كل اللي تعلّمته في مكان واحد: ميكانيكا، إلكترونيات، وبرمجة.',
+    sortOrder: 10,
+    active: true,
+    requirementIds: ['req_cad', 'req_arduino', 'req_analog'],
+  },
+];
+
+export type FormMode = 'classification' | 'projects';
+
+export interface ProjectSubmission {
+  id: string;
+  createdAt: string;
+  name: string;
+  phone: string;
+  projectId: string;
+  projectName: string;
+  requirementIds: string[];
+  requirementLabels: string[];
+  suggestionName: string;
+  suggestionDescription: string;
+}
+
+export interface Catalog {
+  classifications: Classification[];
+  requirements: Requirement[];
+  projects: Project[];
+}
+
+export const defaultCatalog = (): Catalog => ({
+  classifications: DEFAULT_CLASSIFICATIONS,
+  requirements: DEFAULT_REQUIREMENTS,
+  projects: DEFAULT_PROJECTS,
+});
+
+export const classificationLabel = (id: string | undefined, items: Classification[]) =>
+  (id && items.find((item) => item.id === id)?.label) || AL[id || ''] || id || '—';
+
+// Accepts a comma separated list typed by an admin. Backticks around "+" are
+// removed, but the "+" itself stays part of the same requirement.
+export const parseRequirementLabels = (raw: string): string[] =>
+  raw
+    .replace(/`/g, '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);

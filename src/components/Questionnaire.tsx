@@ -2,10 +2,9 @@ import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Check, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
 import {
-  AL,
-  AREAS,
   BASIS,
   COMM,
+  DEFAULT_CLASSIFICATIONS,
   DraftProfile,
   ET,
   HRS,
@@ -18,20 +17,27 @@ import {
   Submission,
   YEARS,
   YN,
+  classificationLabel,
   freshDraft,
   getSkillTags,
   storage,
+  type Classification,
 } from '../data/profileData';
 import { submitSubmission } from '../lib/submissions';
 import { WordsPullUpMultiStyle } from './WordsPullUpMultiStyle';
 
 interface QuestionnaireProps {
   onOpenAdmin: () => void;
+  classifications?: Classification[];
 }
 
-export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
+export function Questionnaire({ onOpenAdmin, classifications = DEFAULT_CLASSIFICATIONS }: QuestionnaireProps) {
   const [draft, setDraft] = useState<DraftProfile>(() =>
     storage.get<DraftProfile>('ta_draft', freshDraft())
+  );
+  // Keep a chosen direction visible even if an admin later hides it.
+  const visibleClassifications = classifications.filter(
+    (item) => item.active || item.id === draft.dir.p || item.id === draft.dir.s
   );
   const [errors, setErrors] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -669,9 +675,9 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                               className="w-full rounded-xl border border-white/10 bg-[#101010] px-3 py-2 text-sm text-[#E1E0CC] focus:border-primary focus:outline-none"
                             >
                               <option value="">المجال التقني</option>
-                              {AREAS.map(([k, l]) => (
-                                <option key={k} value={k}>
-                                  {l}
+                              {visibleClassifications.map((item) => (
+                                <option key={item.id} value={item.id}>
+                                  {item.label}
                                 </option>
                               ))}
                             </select>
@@ -745,20 +751,20 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                       <div className="space-y-2">
                         <p className="text-xs text-primary">الاختيار الأول</p>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {AREAS.map(([k, label]) => (
+                          {visibleClassifications.map((item) => (
                             <button
-                              key={k}
+                              key={item.id}
                               type="button"
                               onClick={() =>
-                                saveDraft({ ...draft, dir: { ...draft.dir, p: k } })
+                                saveDraft({ ...draft, dir: { ...draft.dir, p: item.id } })
                               }
                               className={`rounded-xl border px-4 py-3 text-right text-sm transition ${
-                                draft.dir.p === k
+                                draft.dir.p === item.id
                                   ? 'border-primary bg-primary font-medium text-black'
                                   : 'border-white/10 bg-[#212121] text-gray-300 hover:border-primary/50'
                               }`}
                             >
-                              {label}
+                              {item.label}
                             </button>
                           ))}
                         </div>
@@ -767,20 +773,22 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                       <div className="space-y-2">
                         <p className="text-xs text-primary">الاختيار الثاني (اختياري)</p>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          {AREAS.filter(([k]) => k !== draft.dir.p).map(([k, label]) => (
+                          {visibleClassifications
+                            .filter((item) => item.id !== draft.dir.p)
+                            .map((item) => (
                             <button
-                              key={k}
+                              key={item.id}
                               type="button"
                               onClick={() =>
-                                saveDraft({ ...draft, dir: { ...draft.dir, s: k } })
+                                saveDraft({ ...draft, dir: { ...draft.dir, s: item.id } })
                               }
                               className={`rounded-xl border px-4 py-3 text-right text-sm transition ${
-                                draft.dir.s === k
+                                draft.dir.s === item.id
                                   ? 'border-primary bg-primary font-medium text-black'
                                   : 'border-white/10 bg-[#212121] text-gray-300 hover:border-primary/50'
                               }`}
                             >
-                              {label}
+                              {item.label}
                             </button>
                           ))}
                         </div>
@@ -965,8 +973,8 @@ export function Questionnaire({ onOpenAdmin }: QuestionnaireProps) {
                         {
                           title: 'التخصص',
                           step: 4,
-                          content: `${AL[draft.dir.p || ''] || '—'} / ${
-                            AL[draft.dir.s || ''] || '—'
+                          content: `${classificationLabel(draft.dir.p, classifications)} / ${
+                            classificationLabel(draft.dir.s, classifications)
                           }`,
                         },
                         {

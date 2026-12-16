@@ -74,15 +74,20 @@ export async function listSubmissions(): Promise<Submission[]> {
     .filter((item): item is Submission => item !== null);
 }
 
-export async function saveAdminFields(submission: Submission) {
+/** Saves member details together with the admin decision fields. */
+export async function saveSubmission(submission: Submission) {
   if (!supabase) throw new Error('Supabase is not configured');
   const { error } = await supabase
     .from('submissions')
-    .update({
-      admin_status: submission.admin.status,
-      admin_notes: submission.admin.notes,
-      admin_assign: submission.admin.assign,
-    })
+    .update(buildRow(submission))
     .eq('id', submission.id);
+  if (error) throw error;
+}
+
+export const saveAdminFields = saveSubmission;
+
+export async function deleteSubmission(id: string) {
+  if (!supabase) throw new Error('Supabase is not configured');
+  const { error } = await supabase.from('submissions').delete().eq('id', id);
   if (error) throw error;
 }
